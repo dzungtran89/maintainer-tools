@@ -26,6 +26,7 @@ import os
 import re
 
 import click
+from pathlib import Path
 
 from .gitutils import commit_if_needed
 
@@ -119,18 +120,24 @@ def gen_addons_table(commit, readme_path, addons_dir):
     if not os.path.isfile(readme_path):
         _logger.warning("%s not found", readme_path)
         return
-    # list addons in . and __unported__
-    addon_paths = []  # list of (addon_path, unported)
-    for addon_path in os.listdir(addons_dir):
-        addon_paths.append((addon_path, False))
-    unported_directory = os.path.join(
-        "" if addons_dir == "." else addons_dir, "__unported__"
-    )
-    if os.path.isdir(unported_directory):
-        for addon_path in os.listdir(unported_directory):
-            addon_path = os.path.join(unported_directory, addon_path)
-            addon_paths.append((addon_path, True))
-    addon_paths = sorted(addon_paths, key=lambda x: x[0])
+
+    addons_dir_path = Path(addons_dir)
+    addon_paths = []
+    unported_dir_name = "__unported__"
+
+    # 1. Collect addons from the main directory (excluding __unported__ itself)
+    for path in addons_dir_path.iterdir():
+        if path.name != unported_dir_name:
+            addon_paths.append((str(path), False))
+
+    # 2. Collect addons from the __unported__ subdirectory
+    unported_directory = addons_dir_path / unported_dir_name
+    if unported_directory.is_dir():
+        for path in unported_directory.iterdir():
+            addon_paths.append((str(path), True))
+
+    addon_paths.sort(key=lambda x: x[0])
+
     # load manifests
     header = ("addon", "version", "maintainers", "summary")
     rows_available = []
